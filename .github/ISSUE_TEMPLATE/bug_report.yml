@@ -1,0 +1,34 @@
+name: 问题报告
+description: 报告可复现的错误
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 请勿提交企业秘密、个人信息、合同、Token 或其他敏感数据。
+  - type: input
+    id: version
+    attributes:
+      label: Skill 版本
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 脱敏后的复现步骤
+    validations:
+      required: true
+

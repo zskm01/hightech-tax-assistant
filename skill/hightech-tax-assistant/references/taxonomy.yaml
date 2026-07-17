@@ -1,0 +1,23 @@
+categories:
+  hightech-certification: 高新技术企业认定、复核、取消和优惠追缴
+  rd-super-deduction: 研发费用加计扣除
+  mixed: 同时涉及多套口径
+issues:
+  - rd-activity-boundary
+  - personnel-and-timesheets
+  - direct-materials
+  - depreciation-and-equipment
+  - software-and-intangibles
+  - entrusted-rd
+  - auxiliary-ledger
+  - evidence-chain
+  - related-parties
+  - qualification-revocation
+  - tax-recovery-and-penalty
+policy_status:
+  - 现行有效
+  - 部分失效
+  - 全文废止
+  - 已被替代
+  - 尚未施行
+  - 无法确认
