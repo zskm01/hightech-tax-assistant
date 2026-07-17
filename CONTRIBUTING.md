@@ -25,6 +25,7 @@
 ```powershell
 python .\skill\hightech-tax-assistant\scripts\kb_manager.py --help
 python -m py_compile .\skill\hightech-tax-assistant\scripts\kb_manager.py
+python .\tests\test_skill_structure.py
 ```
 
 ## 财税内容要求
@@ -37,4 +38,3 @@ python -m py_compile .\skill\hightech-tax-assistant\scripts\kb_manager.py
 - 不提交无权再发布的付费数据库全文或受版权保护材料。
 
 提交贡献即表示你有权提交相关内容，并同意贡献按本项目 MIT License 发布。
-
