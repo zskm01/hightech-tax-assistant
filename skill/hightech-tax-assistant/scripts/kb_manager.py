@@ -22,6 +22,12 @@ POLICY_REQUIRED = {
     "verification_date", "status", "applicable_years", "summary",
 }
 CATEGORIES = {"hightech-certification", "rd-super-deduction", "mixed"}
+DISCOVERY_MODES = {"incremental_recent", "historical_exhaustive"}
+CURRENT_RELEVANCE = {"direct", "mapped", "evidence-only"}
+MONITOR_REQUIRED = {
+    "as_of_date", "timezone", "search_scope", "window_start", "window_end",
+    "coverage", "summary", "risk_keywords", "action_items", "failed_sources",
+}
 TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "spm"}
 
 
@@ -79,6 +85,10 @@ def validate(record: dict, kind: str) -> list[str]:
             errors.append(f"empty required field: {key}")
     if kind == "case" and record.get("category") not in CATEGORIES:
         errors.append(f"invalid category: {record.get('category')}")
+    if kind == "case" and record.get("discovery_mode") and record["discovery_mode"] not in DISCOVERY_MODES:
+        errors.append(f"invalid discovery_mode: {record.get('discovery_mode')}")
+    if kind == "case" and record.get("current_relevance") and record["current_relevance"] not in CURRENT_RELEVANCE:
+        errors.append(f"invalid current_relevance: {record.get('current_relevance')}")
     url = str(record.get("source_url", ""))
     if url and not re.match(r"^https?://", url, re.I):
         errors.append("source_url must start with http:// or https://")
@@ -98,6 +108,29 @@ def load_json(path: Path) -> dict:
     return value
 
 
+def validate_monitor(record: dict, day: str) -> list[str]:
+    errors = [f"missing monitor field: {key}" for key in sorted(MONITOR_REQUIRED - set(record))]
+    if record.get("as_of_date") != day:
+        errors.append("monitor as_of_date must match daily-brief --date")
+    if record.get("search_scope") != "incremental_recent":
+        errors.append("monitor search_scope must be incremental_recent")
+    if record.get("coverage") not in {"complete", "partial", "blocked"}:
+        errors.append("monitor coverage must be complete, partial, or blocked")
+    for key in ("as_of_date", "window_start", "window_end"):
+        if record.get(key):
+            try:
+                date.fromisoformat(str(record[key]))
+            except ValueError:
+                errors.append(f"monitor {key} must be YYYY-MM-DD")
+    if record.get("window_start") and record.get("window_end"):
+        if str(record["window_start"]) > str(record["window_end"]):
+            errors.append("monitor window_start must not be after window_end")
+    for key in ("risk_keywords", "action_items", "failed_sources"):
+        if key in record and not isinstance(record[key], list):
+            errors.append(f"monitor {key} must be an array")
+    return errors
+
+
 def markdown_case(record: dict) -> str:
     return f'''---
 id: "{record['id']}"
@@ -115,6 +148,11 @@ source_url: "{record['source_url']}"
 - 案号/文号：{record.get('case_no', '')}
 - 机关/法院：{record.get('authority', '')}
 - 日期：{record.get('decision_date', '')}
+- 来源发布日期：{record.get('source_published_at', '')}
+- 事项发生日期/期间：{record.get('event_date', '')}
+- 适用政策期间：{scalar(record.get('applicable_policy_period', ''))}
+- 发现模式：{record.get('discovery_mode', '')}
+- 现行参考性：{record.get('current_relevance', '')}
 - 程序阶段：{record.get('procedure_stage', '')}
 
 ## 关键事实
@@ -189,9 +227,21 @@ def add_record(root: Path, source: Path, kind: str) -> Path:
         identity_keys.append(str(record["case_no"]))
     if kind == "policy" and record.get("document_no"):
         identity_keys.append(str(record["document_no"]))
-    for key in identity_keys + [fp]:
-        if key in fingerprints:
-            raise FileExistsError(f"duplicate record: {key} -> {fingerprints[key]}")
+    for key in identity_keys:
+        if key not in fingerprints:
+            continue
+        existing_relative = fingerprints[key]
+        existing_path = root / existing_relative
+        if existing_path.exists():
+            existing_record = load_json(existing_path)
+            if fingerprint(existing_record) == fp:
+                raise FileExistsError(f"duplicate record: {key} -> {existing_relative}")
+        raise FileExistsError(
+            f"identity conflict: {key} already points to {existing_relative}; "
+            "existing content was not overwritten"
+        )
+    if fp in fingerprints:
+        raise FileExistsError(f"duplicate content: {fp} -> {fingerprints[fp]}")
     stamp = datetime.now(timezone.utc).isoformat()
     record["created_at"] = record.get("created_at", stamp)
     record["updated_at"] = stamp
@@ -214,13 +264,20 @@ def add_record(root: Path, source: Path, kind: str) -> Path:
             "id": record["id"], "kind": kind, "title": record["title"],
             "path": relative, "source_url": record["source_url"],
             "verification_date": record["verification_date"], "fingerprint": fp,
+            "discovery_mode": record.get("discovery_mode", ""),
+            "first_seen_at": record.get("first_seen_at", ""),
         }, ensure_ascii=False) + "\n")
     return md_path
 
 
-def make_daily_brief(root: Path, day: str) -> Path:
+def make_daily_brief(root: Path, day: str, monitor_input: Path | None = None) -> Path:
     ensure_root(root)
     date.fromisoformat(day)
+    monitor = load_json(monitor_input) if monitor_input else None
+    if monitor:
+        errors = validate_monitor(monitor, day)
+        if errors:
+            raise ValueError("; ".join(errors))
     entries = []
     index = root / "indexes" / "records.jsonl"
     for line in index.read_text(encoding="utf-8").splitlines():
@@ -229,11 +286,50 @@ def make_daily_brief(root: Path, day: str) -> Path:
             if item.get("verification_date") == day:
                 entries.append(item)
     path = root / "daily-briefs" / f"{day}.md"
-    if entries:
-        lines = [f"# {day} 高企与研发税务日报", "", f"今日新增 {len(entries)} 条：", ""]
-        lines.extend(f"- [{item['title']}](../{Path(item['path']).with_suffix('.md').as_posix()})（{item['kind']}）" for item in entries)
+    cases = [item for item in entries if item.get("kind") == "case"]
+    policies = [item for item in entries if item.get("kind") == "policy"]
+    lines = [f"# {day} 高企与研发税务日报", "", "## 今日结论", ""]
+    if monitor and monitor.get("summary"):
+        lines.append(str(monitor["summary"]))
+    elif entries:
+        lines.append(f"今日共有 {len(entries)} 条已核验记录写入知识库。")
     else:
-        lines = [f"# {day} 高企与研发税务日报", "", "今日未发现值得入库的新增权威案例或政策。"]
+        lines.append("今日未发现值得入库的新增权威案例或政策。")
+    lines.extend(["", "## 新增案例", ""])
+    if cases:
+        lines.extend(f"- [{item['title']}](../{Path(item['path']).with_suffix('.md').as_posix()})" for item in cases)
+    else:
+        lines.append("- 无")
+    lines.extend(["", "## 新增政策及状态变化", ""])
+    if policies:
+        lines.extend(f"- [{item['title']}](../{Path(item['path']).with_suffix('.md').as_posix()})" for item in policies)
+    else:
+        lines.append("- 无")
+    risk_keywords = monitor.get("risk_keywords", []) if monitor else []
+    action_items = monitor.get("action_items", []) if monitor else []
+    failed_sources = monitor.get("failed_sources", []) if monitor else []
+    lines.extend(["", "## 核心争议与风险关键词", ""])
+    lines.extend(f"- {item}" for item in risk_keywords)
+    if not risk_keywords:
+        lines.append("- 见对应案例或政策记录。")
+    lines.extend(["", "## 财务行动建议", ""])
+    lines.extend(f"- {item}" for item in action_items)
+    if not action_items:
+        lines.append("- 结合增量监控报告评估本企业适用性；本页仅记录已入库项目。")
+    lines.extend(["", "## 检索范围、失败来源与核验日期", "", f"- 核验日期：{day}"])
+    if monitor:
+        lines.extend([
+            f"- 时区：{monitor['timezone']}",
+            f"- 检索范围：{monitor['search_scope']}",
+            f"- 窗口：{monitor['window_start']} 至 {monitor['window_end']}（含首尾）",
+            f"- 覆盖度：{monitor['coverage']}",
+        ])
+        if failed_sources:
+            lines.append("- 失败来源：" + "；".join(str(item) for item in failed_sources))
+        else:
+            lines.append("- 失败来源：无")
+    else:
+        lines.append("- 未提供监控交接文件；窗口、覆盖度和失败来源未归档。")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 
@@ -254,6 +350,7 @@ def parser() -> argparse.ArgumentParser:
     daily = sub.add_parser("daily-brief")
     daily.add_argument("--root", type=Path, required=True)
     daily.add_argument("--date", default=date.today().isoformat())
+    daily.add_argument("--monitor-input", type=Path)
     return top
 
 
@@ -272,7 +369,7 @@ def main() -> int:
         elif args.command in {"add-case", "add-policy"}:
             print(add_record(args.root, args.input, args.kind).resolve())
         elif args.command == "daily-brief":
-            print(make_daily_brief(args.root, args.date).resolve())
+            print(make_daily_brief(args.root, args.date, args.monitor_input).resolve())
         return 0
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

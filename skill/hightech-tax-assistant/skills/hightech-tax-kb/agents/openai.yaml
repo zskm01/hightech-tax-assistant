@@ -1,0 +1,4 @@
+interface:
+  display_name: "研发税务知识库"
+  short_description: "校验、去重并安全归档研发税务政策案例及每日增量记录到本地"
+  default_prompt: "Use $hightech-tax-kb to validate, deduplicate, and archive verified R&D tax records locally."

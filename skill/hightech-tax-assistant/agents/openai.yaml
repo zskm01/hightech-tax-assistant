@@ -1,6 +1,4 @@
 interface:
-  display_name: "高企与研发税务助手"
-  short_description: "面向企业财务的高企认证、研发加计扣除案例研究与风险管理助手"
-  default_prompt: "Use $hightech-tax-assistant to assess a high-tech certification or R&D super-deduction issue with authoritative sources."
-policy:
-  allow_implicit_invocation: true
+  display_name: "研发税务模块总控"
+  short_description: "路由高企与研发加计扣除请求到七个独立模块并控制范围、依赖和交付"
+  default_prompt: "Use $hightech-tax-assistant to route this R&D tax task through the required policy, case, review, inspection, control, monitoring, and archive modules."

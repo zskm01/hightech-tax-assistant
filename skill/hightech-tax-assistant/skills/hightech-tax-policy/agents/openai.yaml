@@ -1,0 +1,4 @@
+interface:
+  display_name: "研发税务政策核验"
+  short_description: "核验高企认定与研发加计扣除政策时效、年度适用性和三套口径"
+  default_prompt: "Use $hightech-tax-policy to verify policy status and target-year applicability for this R&D tax question."

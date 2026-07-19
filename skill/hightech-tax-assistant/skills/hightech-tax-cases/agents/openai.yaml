@@ -1,0 +1,4 @@
+interface:
+  display_name: "研发税务类案研究"
+  short_description: "全历史检索高企认定与研发税务类案并完成分层、核验和相似度评分"
+  default_prompt: "Use $hightech-tax-cases to research comparable R&D tax cases across the full searchable history."

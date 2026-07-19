@@ -1,0 +1,34 @@
+package: hightech-tax-assistant
+package_version: 2.1.0
+contract_version: 1.1.0
+modules:
+  - name: hightech-tax-policy
+    version: 1.0.0
+    owns: [policy-status, target-year-applicability, regime-mapping]
+    writes_files: false
+  - name: hightech-tax-cases
+    version: 1.0.0
+    owns: [historical-case-search, source-layering, similarity-scoring]
+    writes_files: false
+  - name: hightech-tax-review
+    version: 1.0.0
+    owns: [fact-matrix, evidence-review, risk-rating, remediation]
+    consumes: [hightech-tax-policy, hightech-tax-cases]
+    writes_files: false
+  - name: hightech-tax-inspection
+    version: 1.0.0
+    owns: [inspection-questions, follow-up-tests, evidence-gap-list]
+    writes_files: false
+  - name: hightech-tax-controls
+    version: 1.0.0
+    owns: [control-design, role-frequency-review-trace]
+    consumes_any_of: [hightech-tax-review, hightech-tax-inspection]
+    writes_files: false
+  - name: hightech-tax-monitor
+    version: 1.1.0
+    owns: [recent-incremental-search, change-detection, daily-brief]
+    writes_files: false
+  - name: hightech-tax-kb
+    version: 1.1.0
+    owns: [schema-validation, deduplication, local-archive]
+    writes_files: true

@@ -1,0 +1,4 @@
+interface:
+  display_name: "研发税务稽查模拟"
+  short_description: "从税务检查视角模拟问询、追问并形成逐项证据缺口与补证清单"
+  default_prompt: "Use $hightech-tax-inspection to simulate a tax inspection and produce an evidence gap checklist."

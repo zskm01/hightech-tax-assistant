@@ -1,0 +1,4 @@
+interface:
+  display_name: "研发税务合规审查"
+  short_description: "审查企业研发费用三套口径、事实证据链、类案支持和整改优先级"
+  default_prompt: "Use $hightech-tax-review to assess R&D tax treatment, evidence gaps, and remediation priorities."

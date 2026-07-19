@@ -1,0 +1,4 @@
+interface:
+  display_name: "研发税务内控设计"
+  short_description: "将研发税务风险转化为含岗位、频率、复核和留痕的可执行制度"
+  default_prompt: "Use $hightech-tax-controls to design an operational R&D tax internal-control system."
